@@ -16,6 +16,12 @@ $ErrorActionPreference = "Continue"
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
+# 统一编码。计划任务走 powershell.exe(5.1)，控制台默认 GBK：
+# python 输出的 UTF-8 中文经 Tee 落盘会变乱码，无人值守唯一的排障通道就成了天书。
+try { [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false) } catch { }
+try { $OutputEncoding = [System.Text.UTF8Encoding]::new($false) } catch { }
+$env:PYTHONUTF8 = "1"
+$env:PYTHONIOENCODING = "utf-8"
 $py = Join-Path $root ".venv\Scripts\python.exe"
 if (-not (Test-Path $py)) { throw "主程序虚拟环境缺失：$py" }
 
