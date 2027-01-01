@@ -1,0 +1,212 @@
+# ============================================================
+# MediaForge 主配置（模板）
+# 除密钥外，这里的东西都可以随时改，改完下一轮生效。
+# 密钥统一放 config/.env（复制 .env.example 填），不要写进本文件。
+#
+# 标了【填】的字段必须换成你自己的内容，否则出来的稿子是模板味。
+# ============================================================
+
+app:
+  name: "MediaForge"
+  timezone: "Asia/Shanghai"
+  batch_size: 1          # 每轮最多产出几条内容（0 = 用 pacing.daily_quota）
+  data_dir: "data"
+
+# ------------------------------------------------------------
+# 模型：按顺序 fallback，第一个能用就用第一个。
+# provider: ark(火山方舟) / openai / anthropic / mock(离线模板)
+#
+# 三条实测经验，别跳过：
+# 1) 方舟的 model 必须填**你账号里实际开通的模型 ID**。同一个模型在不同账号
+#    可能是 404；用 `GET {base_url}/models` 带 key 列一次再填，别照抄文档名。
+# 2) 方舟每个模型单独送免费额度（约 50 万 tokens），所以链上多排几个模型
+#    = 多份免费额度，前一个打光自动退到下一个，不用手动换 key。
+# 3) 写稿（chat）和审稿（review）要分开设：审稿是每条都跑的重复劳动，
+#    用便宜档就够；钱只花在真正需要文笔的那一步。
+# ------------------------------------------------------------
+models:
+  chat:
+    # 可选：接本机已配好的 Anthropic 网关（写作质量与稳定性实测最好）。
+    # 没有这个环境就整段删掉，下面 ark 链会接上；也可改用你自己的
+    # ANTHROPIC_BASE_URL / ANTHROPIC_AUTH_TOKEN。
+    - name: "claude-sonnet"
+      provider: "anthropic"
+      base_url_env: "ANTHROPIC_BASE_URL"   # 留空则回读 ~/.claude/settings.json
+      api_key_env: "ANTHROPIC_AUTH_TOKEN"
+      model: "claude-sonnet-5"
+      temperature: 0.85
+      max_tokens: 3000
+    - name: "doubao-seed-2.2-turbo"
+      provider: "ark"
+      base_url: "https://ark.cn-beijing.volces.com/api/v3"
+      model: "doubao-seed-2-2-turbo-261215"   # 【改】换成你账号列出来的 ID
+      api_key_env: "ARK_API_KEY"
+      temperature: 0.85
+      max_tokens: 3000
+    - name: "doubao-seed-2.1-lite"
+      provider: "ark"
+      base_url: "https://ark.cn-beijing.volces.com/api/v3"
+      model: "doubao-seed-2-1-lite-260915"
+      api_key_env: "ARK_API_KEY"
+      temperature: 0.85
+      max_tokens: 3000
+    - name: "openai-mini"
+      provider: "openai"
+      base_url: "https://api.openai.com/v1"
+      model: "gpt-4o-mini"
+      api_key_env: "OPENAI_API_KEY"
+      temperature: 0.85
+      max_tokens: 3000
+    # 全挂时自动退到内置模板引擎（不花钱，但同质化重，只当兜底）
+
+  # 审稿专用链。max_tokens 至少 2000：实测 800 时 deepseek 会返回空 content
+  # （思考 token 先把预算吃满）。全挂则跳过审稿，不阻塞出稿。
+  review:
+    - name: "doubao-seed-2.1-lite"
+      provider: "ark"
+      base_url: "https://ark.cn-beijing.volces.com/api/v3"
+      model: "doubao-seed-2-1-lite-260915"
+      api_key_env: "ARK_API_KEY"
+      temperature: 0.2
+      max_tokens: 2000
+    - name: "deepseek-v4.1-flash"
+      provider: "ark"
+      base_url: "https://ark.cn-beijing.volces.com/api/v3"
+      model: "deepseek-v4-1-flash-261214"
+      api_key_env: "ARK_API_KEY"
+      temperature: 0.2
+      max_tokens: 2000
+
+  # 生图（可选）。留空数组 = 只用本地排版引擎出图，不花钱。
+  image: []
+  # 生视频（二期）：留空即可，当前流程不调用
+  video: []
+
+# ------------------------------------------------------------
+# 账号矩阵：一个平台可挂多个账号，account 对应 sau 的 --account，
+# 同时决定登录态文件名 cookies/<平台>_<账号>.json。
+# ------------------------------------------------------------
+accounts:
+  - platform: "xiaohongshu"     # 已验证
+    account: "main"
+    enabled: true
+    role: "主力号"
+    handle: ""                  # 封面署名，留空 = 不署名（别拿 account 键名当昵称）
+    niche: "【填：你的赛道，要具体到人群】"
+    audience: "【填：谁会看，例如 想用AI省时间的上班族 / 本地25-40女性】"
+    tone: "口语、具体、有实测细节"
+    posts_per_day: 2
+  - platform: "douyin"          # 已验证
+    account: "main"
+    enabled: true
+    role: "同步号"
+    handle: ""
+    niche: "【填：同上，可比小红书更短平快】"
+    audience: "【填】"
+    tone: "口语、直接给结论"
+    posts_per_day: 1
+  # 下面几个平台**代码层未接未测**，先别 enabled
+  # - platform: "kuaishou"      # sau 支持，未在本流程验证
+  #   account: "main"
+  #   enabled: false
+
+# ------------------------------------------------------------
+# 内容素材：从零起步的种子库。用户只给方向，具体选题由引擎组合。
+# ------------------------------------------------------------
+content:
+  # ------------------------------------------------------------
+  # 连载系列：一条线拆成若干集，按 之一 → 之N 顺序投放。
+  # 为什么：单条爆款留不住人，连载才让人为了下一集关注；同一主题讲深，
+  # 关键词也更容易被搜到。落地三处一致性：封面带系列名+集数、
+  # 文案开头承接库里上一篇真实标题、结尾预告下一集真实主题。
+  # 一条线一次只推进一集，所以备货再多也不会一天把一条线发完。
+  # ------------------------------------------------------------
+  series_share: 0.75            # 走连载的比例，其余用 seeds 补位
+  series:
+    # 【示例，务必换成你自己的线】每条线 4-6 集，集名要能独立看懂，
+    # 又要留下"下一集讲什么"的钩子。
+    - name: "示例·把活交给AI"
+      angle: "踩坑复盘"
+      parts:
+        - "第一周我卡在哪"
+        - "卡住我的不是工具，是没写清的交付标准"
+        - "AI写的稿一眼假，我固定改这五处"
+        - "一个月后我真正留下的只有三条流水线"
+    - name: "示例·一个人做号"
+      angle: "从零搭给你看"
+      parts:
+        - "从0开始，先定这一件事再谈更新"
+        - "选题库怎么搭，才不至于第三天就没的写"
+        - "首月只看三个数，不看粉丝量"
+
+  # 散点种子（系列之外补位）。经验：少于 15 条会被 14 天去重迅速卡死，
+  # 备货阶段一次多铺几条。
+  seeds:
+    - "【示例】不写代码的人怎么搭出一条自动化流水线"
+    - "【示例】选题枯竭时我用的四个笨办法"
+    - "【示例】同样问AI，为什么别人的答案更能用"
+
+  angles:                       # 会作为策略臂被学习引擎调权
+    - "实测对比"
+    - "踩坑复盘"
+    - "清单体干货"
+    - "反常识观点"
+    - "从零搭给你看"
+
+  # 平台禁词，命中即拦截不发布。只放真正会限流的绝对化表述，
+  # 别把常用词都加进来（会天天拦稿）。
+  banned_words: ["全国第一", "第一名", "最便宜", "绝对", "治愈", "永久", "百分之百"]
+
+  images_min: 4
+  images_max: 8
+
+# ------------------------------------------------------------
+# 发布节奏
+# ------------------------------------------------------------
+pacing:
+  daily_quota: 3                # 全平台每天真实投放上限（只统计已发布）
+  max_stock: 60                 # 内容银行库存上限，备货脚本到数即停
+  min_gap_minutes: 90           # 同账号两条之间最短间隔
+  windows: ["08:00-09:30", "12:00-13:30", "18:30-20:00", "21:00-22:30"]
+  # 首次部署保持 true：先验证链路，不真发。跑顺了再改 false 或直接用 --live
+  dry_run: true
+
+# ------------------------------------------------------------
+# 审稿闸门（替代"人逐条看稿"）
+# 判定是可复现的两条规则：总分 >= pass_score 且没有任何 0 分项。
+# 模型自己给的 pass 字段只记录、不参与判定（实测它会一边给 10/12 一边写 pass:false）。
+# ------------------------------------------------------------
+review:
+  enabled: true
+  pass_score: 9                 # 12 分制
+  max_retry: 1                  # 不过线就带具体意见重写几次；0 = 只标不重写
+  on_fail: "manual"             # manual = 存成 status='review' 等人工，绝不自动发
+
+# ------------------------------------------------------------
+# 发布执行器：GitHub 开源项目 social-auto-upload 的 sau CLI
+# ------------------------------------------------------------
+publish:
+  sau_root: "tools/social-auto-upload"
+  sau_python: "tools/social-auto-upload/.venv/Scripts/python.exe"
+  sau_exe_candidates:
+    - "tools/social-auto-upload/.venv/Scripts/sau.exe"
+    - "tools/social-auto-upload/.venv/Scripts/sau.cmd"
+  timeout_seconds: 900
+  require_login_check: true
+
+# ------------------------------------------------------------
+# 数据回流
+# ------------------------------------------------------------
+metrics:
+  mode: "capture"               # capture / import(只手动导CSV) / off
+  storage_state_pattern: "tools/social-auto-upload/cookies/{platform}_{account}.json"
+  capture_days: [1, 3, 7]       # 发布后第几天各抓一次
+  headless: true
+  fail_threshold: 3             # 连续失败 N 次告警并暂停该平台
+
+# ------------------------------------------------------------
+# 告警：本地日志始终记录，webhook 可选（飞书/钉钉/Server酱 均可）
+# ------------------------------------------------------------
+notify:
+  webhook_env: "MEDIAFORGE_WEBHOOK"
+  on: ["publish_failed", "login_expired", "selector_broken", "quota_exceeded"]

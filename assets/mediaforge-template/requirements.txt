@@ -1,0 +1,5 @@
+pyyaml>=6.0
+requests>=2.31
+pillow>=10.0
+# 数据回流需要（按需安装，装完要 patchright/playwright 下载 chromium）
+# playwright>=1.40

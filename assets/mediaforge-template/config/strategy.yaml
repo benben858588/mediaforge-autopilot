@@ -1,0 +1,21 @@
+# ============================================================
+# 策略权重（学习引擎自动维护，人工可改但会被覆盖）
+# 首次部署留空即可 —— 跑 `learn` 时引擎会按 config.yaml 的
+# content.series / angles 和出现过的写稿模型自动登记臂。
+#
+# 结构说明：
+#   arms.<维度>.<臂名> = { weight: 采样权重, samples: 样本数, reward: 累计回报 }
+#   维度有六个：angle / title_form / cover_style / slot / series / writer
+#   奖励公式：views*0.15 + likes + collects*1.6 + comments*2 + shares*2 + follows*3
+#   样本 < MIN_SAMPLES(2) 的臂保持初始权重；softmax 温度 0.6、上限 3.0，
+#   每轮有 0.25 概率探索（避免一上来就把流量押在未验证的臂上）。
+# ============================================================
+version: 1
+updated_at: ""
+arms:
+  angle: {}
+  title_form: {}
+  cover_style: {}
+  slot: {}
+  series: {}
+  writer: {}

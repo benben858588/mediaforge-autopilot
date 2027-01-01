@@ -1,0 +1,62 @@
+# ============================================================
+# 平台抓取配置（数据回流 + 页面健康自检）
+# 平台改版时，只改这里，不用动代码 —— 这是"适应平台变化"的第一道防线。
+# 每个 platform 提供多组候选选择器，按顺序尝试，命中即用。
+# ============================================================
+
+xiaohongshu:
+  name: "小红书创作中心"
+  # 实测：/creator/notes 会被重定向到 /new/home，真正的笔记列表在 /new/note-manager
+  list_url: "https://creator.xiaohongshu.com/new/note-manager"
+  # 登录态失效的判据（任一出现即认为掉登录）
+  login_wall:
+    - "登录创作服务平台"
+    - "扫码登录"
+  item_selectors:
+    - ".note-card"
+    - "div[class*='note-card']"
+    - "div[class*='note']"
+  # 从卡片文本里抽取：标题在卡片里，数字用正则兜底，扛得住改版
+  title_selectors: ["span.note-card__title", "div[class*='title']", "span.title"]
+  # 实测卡片文本形如：标题 / 2027-01-01 13:21 / 数 / 数 / 数 / 数 / 数
+  # 页面只给图标+数字，没有中文标签，所以按位置对位，顺序即下面这个列表
+  number_order: ["views", "likes", "collects", "comments", "shares"]
+  # 万一将来加了中文标签，这套正则仍可用作兜底
+  number_patterns:
+    views: ["(\\d+)\\s*(?:浏览|观看|曝光)", "(\\d+)\\s*次浏览"]
+    likes: ["(\\d+)\\s*(?:点赞|赞)"]
+    collects: ["(\\d+)\\s*(?:收藏|藏)"]
+    comments: ["(\\d+)\\s*(?:评论)"]
+    shares: ["(\\d+)\\s*(?:分享|转发)"]
+  # 需要滚动的列表页
+  need_scroll: true
+  scroll_rounds: 5
+
+douyin:
+  name: "抖音创作服务平台"
+  list_url: "https://creator.douyin.com/creator-micro/content/manage"
+  login_wall:
+    - "扫码登录"
+    - "手机号登录"
+  # 实测：每条作品的容器类名带哈希（creator-work-card__main-MsKmUq），用前缀匹配
+  item_selectors:
+    - "div[class*='creator-work-card__main']"
+    - "div[class*='video-card']"
+    - "div[class*='content-card']"
+  title_selectors: ["div[class*='heading']", "div[class*='title']"]
+  # 实测行文本：体裁(7张) / 标题 / 2027年01月01日 13:26 / 播放 / 0 / 点赞 / 0 ...
+  label_map:
+    播放: views
+    点赞: likes
+    评论: comments
+    分享: shares
+    收藏: collects
+    吸粉量: follows
+  number_patterns:
+    views: ["(\\d+)\\s*(?:播放|观看|曝光)"]
+    likes: ["(\\d+)\\s*(?:点赞|赞)"]
+    collects: ["(\\d+)\\s*(?:收藏)"]
+    comments: ["(\\d+)\\s*(?:评论)"]
+    shares: ["(\\d+)\\s*(?:分享|转发)"]
+  need_scroll: true
+  scroll_rounds: 5
