@@ -7,6 +7,11 @@
 对 agent 说"帮我搭一套自动发布抖音/小红书的流水线"，它会自己读本技能、执行 `scripts/bootstrap.ps1`、
 把项目落到你指定的目录。
 
+---
+
+**直接下载（不用 clone）**：[Releases v1.0](https://github.com/benben858588/mediaforge-autopilot/releases/tag/v1.0)
+→ 取附件 `mediaforge-autopilot-v1.0.zip`，解压后得到 `mediaforge-autopilot/` 目录，整个放进技能目录即可，无需手动改名。
+
 ## 你会得到什么
 
 | 环节 | 做法 |
